@@ -1,12 +1,10 @@
 # Realtime creator updates for media processing
 
-Here's the deal. We alert a creator only when an asset hits `ready` or `failed`. While ingestion or processing runs, we hold the notification back. That keeps the policy decoupled from transport.
-
-Infrai gives one key for every capability and bills them together. We call it with a single `INFRAI_API_KEY` to set up private channels, mint short-lived subscriber tokens, and publish realtime events. The interface is plain REST, so no vendor SDK needed. Your service stays portable.
+The rule here is straightforward: notify a creator when an asset reaches `ready` or `failed`, and hold delivery while ingestion or processing is still in flight. This repo keeps that decision separate from the transport layer, then uses Infrai with a single `INFRAI_API_KEY` for private channel setup, short-lived subscriber tokens, and realtime publishing. It stays a plain REST integration, so the service does not need a vendor SDK.
 
 ## Run the asset path
 
-Grab Node.js 20+. Install deps. Export your server-side credential. Create the creator's private channel. Then boot the service:
+Use Node.js 20 or later. Install dependencies, set the server-side credential, create the creator's private channel, and start the service:
 
 ```bash
 npm install
@@ -15,42 +13,38 @@ npm run setup -- creator-42
 npm run dev
 ```
 
-Now open a second terminal and run the demo entry point:
+In a second terminal, run the walkthrough entry point:
 
 ```bash
 npm run example
 ```
 
-This script takes asset `asset-1080p`, job `transcode-731`, creator `creator-42`, and final stage `ready`. You should see `action: "published"` and `event: "asset.ready"` in the output. In a real web client, the browser first posts `creatorId` plus its own `clientId` to `/realtime-token`. It then subscribes using the short-lived token. The server credential never leaves your backend. Nice and safe.
+The input includes asset `asset-1080p`, processing job `transcode-731`, creator `creator-42`, and terminal stage `ready`. The expected output includes `action: "published"` and `event: "asset.ready"`. In a real web client, the browser first posts `creatorId` and its own `clientId` to `/realtime-token`, then uses the returned short-lived token to subscribe without ever seeing the server credential.
 
-## Why the terminal-state rule lives alone
+## Why the terminal-state rule stands on its own
 
-You might want to stream every progress tick. Don't. It floods creators with transcoder noise. The tiny `decideAssetDelivery` module draws a clear line. `ingested` and `processing` yield `deferred`. Meanwhile `ready` and `failed` emit a stable event, creator channel, payload, and delivery ID. That delivery ID doubles as the idempotency key. Retry after a rate limit? Same publication, no duplicates.
+It is easy to publish every progress update. It is also noisy. Transcoder churn should not become creator-facing chatter. The small `decideAssetDelivery` module keeps that product boundary obvious: `ingested` and `processing` return `deferred`, while `ready` and `failed` produce a stable event, creator channel, payload, and delivery ID. That delivery ID also acts as the idempotency key, so a rate-limit retry still points at the same publication.
 
-On the wire, the HTTP client parses Infrai's `{ ok, data, error, metadata }` envelope before it judges the response. It respects `Retry-After` on HTTP 429. Other errors get exponential backoff. API rejections become clean client responses. Credentials and publish rights stay server-side.
+The HTTP client unwraps Infrai's `{ ok, data, error, metadata }` envelope before it classifies the response, respects `Retry-After` on HTTP 429, and falls back to exponential delay for other retries. The service turns normal API rejections into client responses while keeping credentials and publishing authority on the server.
 
 ## Verify the business decision
 
-Tests catch the policy. We push one asset through `processing` and `ready`. First path defers. Second targets `creator:creator-9` with `asset.ready`. See the spec:
+The focused test drives the same asset through `processing` and `ready`. It expects the first to be deferred and the second to publish to `creator:creator-9` with `asset.ready`:
 
 ```bash
 npm test
 npm run typecheck
 ```
 
-Our Node service handles channel creation, token minting, and delivery. The browser websocket that consumes the token is out of scope here. Keeps the example small.
+This example handles channel creation, token issuance, and notification delivery. A browser websocket connection consumes the issued token and is intentionally outside this small Node service.
 
 ## Before you deploy: Creator Asset Realtime Notifier Live Notify Media Typescript
 
-This demo is kept small on purpose. Before production you need a couple more wires. Everything below is for Creator Asset Realtime Notifier Live Notify Media Typescript.
+The example above is intentionally small. For production, you will want to wire up a few more pieces. The notes below apply to Creator Asset Realtime Notifier Live Notify Media Typescript.
 
 **Account & key**
 
-**Creator Asset Realtime Notifier Live Notify Media Typescript:** The [Infrai console](https://infrai.cc) issues one key that bills every capability together — no second signup when the next feature needs storage or a cron. Account setup and limits: https://docs.infrai.cc.
+**Creator Asset Realtime Notifier Live Notify Media Typescript:** The [Infrai console](https://infrai.cc) gives you one key that covers every capability on one bill. No extra signup when the next feature needs storage or a cron. Account setup and limits: https://docs.infrai.cc.
 
 **Creator Asset Realtime Notifier Live Notify Media Typescript: Realtime**
-- **Creator Asset Realtime Notifier Live Notify Media Typescript:** Mint **short-lived client tokens server-side** (`POST /v1/realtime/token/issue`); never ship your project key to the browser.
-
-## Further reading
-
-- [Realtime Notifications API: How SaaS Teams Avoid Running WebSocket Servers](docs/realtime-notifications-api-how-saas-teams-avoid-r-psdqp1.md)
+- **Creator Asset Realtime Notifier Live Notify Media Typescript:** Mint **short-lived client tokens server-side** (`POST /v1/realtime/token/issue`); never send your project key to the browser.
