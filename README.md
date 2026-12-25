@@ -48,3 +48,7 @@ The example above is intentionally small. For production, you will want to wire 
 
 **Creator Asset Realtime Notifier Live Notify Media Typescript: Realtime**
 - **Creator Asset Realtime Notifier Live Notify Media Typescript:** Mint **short-lived client tokens server-side** (`POST /v1/realtime/token/issue`); never send your project key to the browser.
+
+## Further reading
+
+- [Commerce Video Recording: A Node.js Guide to Reconnect and Playback Evidence](docs/commerce-video-recording-a-node-js-guide-to-recon-5le1mf.md)
